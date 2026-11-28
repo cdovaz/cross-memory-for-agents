@@ -61,6 +61,12 @@ def memory_list_clusters() -> list[dict[str, Any]]:
     return _get_service().clusters()
 
 
+@mcp.tool()
+def memory_search_conversations(query: str, limit: int = 10) -> list[dict[str, Any]]:
+    """Search past user prompts (history.jsonl) and agent markdown artifacts (brain/)."""
+    return _get_service().search_conversations(query=query, limit=limit)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="cross-memory MCP server")
     parser.add_argument("--data-dir", type=Path, default=None, help="Centralized data directory")

@@ -36,6 +36,45 @@ def test_capture_and_search() -> None:
             svc.close()
 
 
+def test_search_conversations() -> None:
+    import json
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        history_path = root / "history.jsonl"
+        history_path.write_text(
+            json.dumps(
+                {
+                    "display": "vamos testar o artur-vb hoje",
+                    "timestamp": 1791909723602,
+                    "workspace": "C:\\projetosdaniel",
+                    "conversationId": "conv-123",
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        brain_dir = root / "brain"
+        conv_dir = brain_dir / "conv-456"
+        conv_dir.mkdir(parents=True)
+        (conv_dir / "notes.md").write_text("Pesquisa do professor-to-study sobre neurociencia", encoding="utf-8")
+
+        svc = CrossMemoryService(data_dir=root / "data")
+        try:
+            res_artur = svc.search_conversations(query="artur-vb", history_path=history_path, brain_dir=brain_dir)
+            assert len(res_artur) == 1
+            assert res_artur[0]["source"] == "user_prompt"
+            assert res_artur[0]["conversation_id"] == "conv-123"
+
+            res_prof = svc.search_conversations(query="professor-to-study", history_path=history_path, brain_dir=brain_dir)
+            assert len(res_prof) == 1
+            assert res_prof[0]["source"] == "agent_artifact"
+            assert res_prof[0]["conversation_id"] == "conv-456"
+        finally:
+            svc.close()
+
+
 if __name__ == "__main__":
     test_capture_and_search()
+    test_search_conversations()
     print("ALL TESTS PASSED")

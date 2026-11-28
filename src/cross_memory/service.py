@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from cross_memory.config import get_data_dir, get_db_path, get_memories_dir
+from cross_memory.conversation_search import search_conversations
 from cross_memory.db import connect_db, hybrid_search, init_schema, insert_memory, list_clusters
 from cross_memory.embedder import embed_text
 from cross_memory.markdown_store import write_memory_markdown
@@ -90,6 +91,22 @@ class CrossMemoryService:
     def clusters(self) -> list[dict[str, Any]]:
         """List all labeled clusters and their item counts."""
         return list_clusters(self.conn)
+
+    def search_conversations(
+        self,
+        *,
+        query: str,
+        limit: int = 10,
+        history_path: Path | None = None,
+        brain_dir: Path | None = None,
+    ) -> list[dict[str, Any]]:
+        """Search past user prompts and agent artifacts across conversations."""
+        return search_conversations(
+            query=query,
+            limit=limit,
+            history_path=history_path,
+            brain_dir=brain_dir,
+        )
 
     def close(self) -> None:
         self.conn.close()
