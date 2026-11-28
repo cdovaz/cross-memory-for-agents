@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from cross_memory.config import get_data_dir, get_db_path, get_memories_dir
+from cross_memory.context_optimizer import optimize_context
 from cross_memory.conversation_search import search_conversations
 from cross_memory.db import connect_db, hybrid_search, init_schema, insert_memory, list_clusters
 from cross_memory.embedder import embed_text
@@ -107,6 +108,16 @@ class CrossMemoryService:
             history_path=history_path,
             brain_dir=brain_dir,
         )
+
+    def optimize_context(
+        self,
+        *,
+        text: str,
+        query: str = "",
+        max_tokens: int = 800,
+    ) -> dict[str, Any]:
+        """Compact a large conversation context into a token-budgeted salience digest."""
+        return optimize_context(text=text, query=query, max_tokens=max_tokens)
 
     def close(self) -> None:
         self.conn.close()

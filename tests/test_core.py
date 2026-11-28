@@ -74,7 +74,25 @@ def test_search_conversations() -> None:
             svc.close()
 
 
+def test_context_optimization() -> None:
+    svc = CrossMemoryService(data_dir=Path(tempfile.mkdtemp()))
+    try:
+        lines = [f"conversa generica numero {i} sem relevancia" for i in range(60)]
+        lines.insert(10, "decisao: usar C:/projetosdaniel/cross-memory com `uv run cross-memory-mcp`")
+        lines.insert(45, "error: bug corrigido no commit 1bce18d")
+        big_text = "\n".join(lines)
+
+        res = svc.optimize_context(text=big_text, query="cross-memory commit", max_tokens=120)
+        assert res["optimized_tokens"] <= 120
+        assert res["compression_ratio"] < 1.0
+        assert "cross-memory" in res["optimized_text"]
+        assert "1bce18d" in res["optimized_text"]
+    finally:
+        svc.close()
+
+
 if __name__ == "__main__":
     test_capture_and_search()
     test_search_conversations()
+    test_context_optimization()
     print("ALL TESTS PASSED")

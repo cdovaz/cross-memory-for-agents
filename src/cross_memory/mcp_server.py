@@ -67,6 +67,12 @@ def memory_search_conversations(query: str, limit: int = 10) -> list[dict[str, A
     return _get_service().search_conversations(query=query, limit=limit)
 
 
+@mcp.tool()
+def memory_context_optimization(text: str, query: str = "", max_tokens: int = 800) -> dict[str, Any]:
+    """Compact a large conversation context into a token-budgeted salience digest."""
+    return _get_service().optimize_context(text=text, query=query, max_tokens=max_tokens)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="cross-memory MCP server")
     parser.add_argument("--data-dir", type=Path, default=None, help="Centralized data directory")
