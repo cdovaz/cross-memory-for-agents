@@ -1,0 +1,95 @@
+"""Core service: simultaneous SQLite + Markdown capture and fast vector retrieval."""
+
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from cross_memory.config import get_data_dir, get_db_path, get_memories_dir
+from cross_memory.db import connect_db, hybrid_search, init_schema, insert_memory, list_clusters
+from cross_memory.embedder import embed_text
+from cross_memory.markdown_store import write_memory_markdown
+
+
+class CrossMemoryService:
+    """Manages dual-write (SQLite + Markdown) and labeled cluster vector search."""
+
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self.data_dir = data_dir or get_data_dir()
+        self.memories_dir = get_memories_dir(self.data_dir)
+        self.db_path = get_db_path(self.data_dir)
+        self.conn = connect_db(self.db_path)
+        init_schema(self.conn)
+
+    def capture(
+        self,
+        *,
+        agente: str,
+        cluster_label: str,
+        vector_text: str,
+        payload_kv: dict[str, Any] | None = None,
+        workspace: str = "",
+    ) -> dict[str, Any]:
+        """Simultaneously write Markdown (with `agente` header) and SQLite + vector."""
+        memory_id = str(uuid.uuid4())
+        created_at = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+        kv = payload_kv or {}
+
+        md_path = write_memory_markdown(
+            self.memories_dir,
+            memory_id=memory_id,
+            agente=agente,
+            cluster_label=cluster_label,
+            vector_text=vector_text,
+            payload_kv=kv,
+            workspace=workspace,
+            created_at=created_at,
+        )
+
+        embedding = embed_text(vector_text)
+        insert_memory(
+            self.conn,
+            memory_id=memory_id,
+            cluster_label=cluster_label,
+            agent=agente,
+            vector_text=vector_text,
+            payload_kv=kv,
+            md_path=str(md_path),
+            workspace=workspace,
+            created_at=created_at,
+            embedding=embedding,
+        )
+
+        return {
+            "id": memory_id,
+            "agente": agente,
+            "cluster_label": cluster_label,
+            "vector_text": vector_text,
+            "payload_kv": kv,
+            "md_path": str(md_path),
+            "created_at": created_at,
+        }
+
+    def search(
+        self,
+        *,
+        query: str,
+        cluster_label: str | None = None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        """Search across labeled vector clusters using hybrid FTS5 + sqlite-vec."""
+        query_embedding = embed_text(query)
+        return hybrid_search(
+            self.conn,
+            query=query,
+            query_embedding=query_embedding,
+            cluster_label=cluster_label,
+            limit=limit,
+        )
+
+    def clusters(self) -> list[dict[str, Any]]:
+        """List all labeled clusters and their item counts."""
+        return list_clusters(self.conn)
+
+    def close(self) -> None:
+        self.conn.close()
