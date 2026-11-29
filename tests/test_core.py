@@ -91,8 +91,45 @@ def test_context_optimization() -> None:
         svc.close()
 
 
+def test_hooks_origin_to_end() -> None:
+    from cross_memory.hooks import install_claude_hooks, record_hook_event
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        r1 = record_hook_event(
+            event_type="session_start",
+            agente="claude-code",
+            session_id="sess-001",
+            workspace="C:\\projetosdaniel\\cross-memory",
+            data_dir=root,
+        )
+        assert Path(r1["trace_file"]).exists()
+
+        record_hook_event(
+            event_type="prompt",
+            agente="claude-code",
+            session_id="sess-001",
+            workspace="C:\\projetosdaniel\\cross-memory",
+            payload={"prompt": "implementar hooks"},
+            data_dir=root,
+        )
+        r3 = record_hook_event(
+            event_type="session_end",
+            agente="claude-code",
+            session_id="sess-001",
+            workspace="C:\\projetosdaniel\\cross-memory",
+            data_dir=root,
+        )
+        assert "handoff_memory_id" in r3
+
+        settings = install_claude_hooks(settings_path=root / ".claude" / "settings.json")
+        assert settings.exists()
+        assert "cross-memory-hook" in settings.read_text(encoding="utf-8")
+
+
 if __name__ == "__main__":
     test_capture_and_search()
     test_search_conversations()
     test_context_optimization()
+    test_hooks_origin_to_end()
     print("ALL TESTS PASSED")

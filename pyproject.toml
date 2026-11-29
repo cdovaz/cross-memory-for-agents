@@ -12,6 +12,7 @@ dependencies = [
 
 [project.scripts]
 cross-memory-mcp = "cross_memory.mcp_server:main"
+cross-memory-hook = "cross_memory.hooks:main"
 
 [build-system]
 requires = ["hatchling"]
