@@ -1,6 +1,6 @@
 [project]
 name = "cross-memory"
-version = "0.1.0"
+version = "1.1.3"
 description = "Cross-conversation memory MCP with SQLite, labeled vector clusters, and Markdown"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
@@ -12,6 +12,7 @@ dependencies = [
 
 [project.scripts]
 cross-memory-mcp = "cross_memory.mcp_server:main"
+cross-memory-hook = "cross_memory.hooks:main"
 
 [build-system]
 requires = ["hatchling"]

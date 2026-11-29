@@ -6,9 +6,12 @@ from pathlib import Path
 from typing import Any
 
 from cross_memory.config import get_data_dir, get_db_path, get_memories_dir
+from cross_memory.context_optimizer import optimize_context
+from cross_memory.conversation_search import search_conversations
 from cross_memory.db import connect_db, hybrid_search, init_schema, insert_memory, list_clusters
 from cross_memory.embedder import embed_text
 from cross_memory.markdown_store import write_memory_markdown
+from cross_memory.observability import log_agent_action, query_agent_actions
 
 
 class CrossMemoryService:
@@ -90,6 +93,72 @@ class CrossMemoryService:
     def clusters(self) -> list[dict[str, Any]]:
         """List all labeled clusters and their item counts."""
         return list_clusters(self.conn)
+
+    def search_conversations(
+        self,
+        *,
+        query: str,
+        limit: int = 10,
+        history_path: Path | None = None,
+        brain_dir: Path | None = None,
+    ) -> list[dict[str, Any]]:
+        """Search past user prompts and agent artifacts across conversations."""
+        return search_conversations(
+            query=query,
+            limit=limit,
+            history_path=history_path,
+            brain_dir=brain_dir,
+        )
+
+    def optimize_context(
+        self,
+        *,
+        text: str,
+        query: str = "",
+        max_tokens: int = 800,
+    ) -> dict[str, Any]:
+        """Compact a large conversation context into a token-budgeted salience digest."""
+        return optimize_context(text=text, query=query, max_tokens=max_tokens)
+
+    def log_action(
+        self,
+        *,
+        agente: str,
+        action_type: str,
+        name: str,
+        args: dict[str, Any] | None = None,
+        result_summary: str = "",
+        status: str = "ok",
+        session_id: str = "",
+        workspace: str = "",
+    ) -> dict[str, Any]:
+        """Log an agent/subagent command, function, or tool call."""
+        return log_agent_action(
+            agente=agente,
+            action_type=action_type,
+            name=name,
+            args=args,
+            result_summary=result_summary,
+            status=status,
+            session_id=session_id,
+            workspace=workspace,
+            data_dir=self.data_dir,
+        )
+
+    def get_actions(
+        self,
+        *,
+        agente: str | None = None,
+        action_type: str | None = None,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        """Query recent logged agent/subagent actions."""
+        return query_agent_actions(
+            agente=agente,
+            action_type=action_type,
+            limit=limit,
+            data_dir=self.data_dir,
+        )
 
     def close(self) -> None:
         self.conn.close()

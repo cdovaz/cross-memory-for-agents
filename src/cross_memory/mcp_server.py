@@ -61,6 +61,52 @@ def memory_list_clusters() -> list[dict[str, Any]]:
     return _get_service().clusters()
 
 
+@mcp.tool()
+def memory_search_conversations(query: str, limit: int = 10) -> list[dict[str, Any]]:
+    """Search past user prompts (history.jsonl) and agent markdown artifacts (brain/)."""
+    return _get_service().search_conversations(query=query, limit=limit)
+
+
+@mcp.tool()
+def memory_context_optimization(text: str, query: str = "", max_tokens: int = 800) -> dict[str, Any]:
+    """Compact a large conversation context into a token-budgeted salience digest."""
+    return _get_service().optimize_context(text=text, query=query, max_tokens=max_tokens)
+
+
+@mcp.tool()
+def memory_log_action(
+    agente: str,
+    action_type: str,
+    name: str,
+    args: dict[str, Any] | None = None,
+    result_summary: str = "",
+    status: str = "ok",
+    session_id: str = "",
+    workspace: str = "",
+) -> dict[str, Any]:
+    """Log an agent or subagent command, function, or tool call for observability."""
+    return _get_service().log_action(
+        agente=agente,
+        action_type=action_type,
+        name=name,
+        args=args,
+        result_summary=result_summary,
+        status=status,
+        session_id=session_id,
+        workspace=workspace,
+    )
+
+
+@mcp.tool()
+def memory_get_actions(
+    agente: str | None = None,
+    action_type: str | None = None,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    """Query recent logged commands, functions, and tool calls from agents/subagents."""
+    return _get_service().get_actions(agente=agente, action_type=action_type, limit=limit)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="cross-memory MCP server")
     parser.add_argument("--data-dir", type=Path, default=None, help="Centralized data directory")
