@@ -127,9 +127,44 @@ def test_hooks_origin_to_end() -> None:
         assert "cross-memory-hook" in settings.read_text(encoding="utf-8")
 
 
+def test_observability_actions() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        svc = CrossMemoryService(data_dir=Path(tmp))
+        try:
+            res = svc.log_action(
+                agente="code-worker",
+                action_type="command",
+                name="run_command",
+                args={"cmd": "python tests/test_core.py"},
+                result_summary="ALL TESTS PASSED",
+                status="ok",
+                session_id="sess-obs-1",
+            )
+            assert res["logged"] is True
+
+            svc.log_action(
+                agente="violeta",
+                action_type="function",
+                name="memory_search",
+                args={"query": "cross-memory"},
+                status="ok",
+            )
+
+            worker_actions = svc.get_actions(agente="code-worker")
+            assert len(worker_actions) == 1
+            assert worker_actions[0]["name"] == "run_command"
+
+            all_funcs = svc.get_actions(action_type="function")
+            assert len(all_funcs) == 1
+            assert all_funcs[0]["agente"] == "violeta"
+        finally:
+            svc.close()
+
+
 if __name__ == "__main__":
     test_capture_and_search()
     test_search_conversations()
     test_context_optimization()
     test_hooks_origin_to_end()
+    test_observability_actions()
     print("ALL TESTS PASSED")
