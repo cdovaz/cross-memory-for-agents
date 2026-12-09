@@ -70,6 +70,71 @@ def init_schema(conn: sqlite3.Connection, dim: int = EMBEDDING_DIM) -> None:
         );
         """
     )
+    init_tool_cache_schema(conn)
+
+
+def init_tool_cache_schema(conn: sqlite3.Connection) -> None:
+    """Initialize 2-tier tool_cache table, FTS5 index, and synchronization triggers."""
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS tool_cache (
+            rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+            cache_key TEXT NOT NULL UNIQUE,
+            tier TEXT NOT NULL,
+            tool_name TEXT NOT NULL,
+            server_name TEXT NOT NULL DEFAULT '',
+            workspace TEXT NOT NULL DEFAULT '',
+            args_json TEXT NOT NULL DEFAULT '{}',
+            classification TEXT NOT NULL DEFAULT 'INFORMATIONAL',
+            ttl_policy TEXT NOT NULL DEFAULT 'session',
+            ttl_seconds INTEGER,
+            pinned INTEGER NOT NULL DEFAULT 0,
+            payload_text TEXT NOT NULL DEFAULT '',
+            summary_text TEXT NOT NULL DEFAULT '',
+            blob_path TEXT NOT NULL DEFAULT '',
+            source_path TEXT NOT NULL DEFAULT '',
+            byte_size INTEGER NOT NULL DEFAULT 0,
+            fingerprint TEXT NOT NULL DEFAULT '',
+            hit_count INTEGER NOT NULL DEFAULT 0,
+            value_score REAL NOT NULL DEFAULT 0.0,
+            created_at REAL NOT NULL,
+            last_accessed_at REAL NOT NULL,
+            expires_at REAL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_tool_cache_key ON tool_cache(cache_key);
+        CREATE INDEX IF NOT EXISTS idx_tool_cache_tier ON tool_cache(tier);
+        CREATE INDEX IF NOT EXISTS idx_tool_cache_expires ON tool_cache(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_tool_cache_tool ON tool_cache(tool_name, server_name);
+
+        CREATE VIRTUAL TABLE IF NOT EXISTS tool_cache_fts USING fts5(
+            tool_name,
+            server_name,
+            summary_text,
+            payload_text,
+            content='tool_cache',
+            content_rowid='rowid',
+            tokenize='unicode61 remove_diacritics 2'
+        );
+
+        CREATE TRIGGER IF NOT EXISTS tool_cache_ai AFTER INSERT ON tool_cache BEGIN
+            INSERT INTO tool_cache_fts(rowid, tool_name, server_name, summary_text, payload_text)
+            VALUES (new.rowid, new.tool_name, new.server_name, new.summary_text, new.payload_text);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS tool_cache_ad AFTER DELETE ON tool_cache BEGIN
+            INSERT INTO tool_cache_fts(tool_cache_fts, rowid, tool_name, server_name, summary_text, payload_text)
+            VALUES ('delete', old.rowid, old.tool_name, old.server_name, old.summary_text, old.payload_text);
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS tool_cache_au AFTER UPDATE ON tool_cache BEGIN
+            INSERT INTO tool_cache_fts(tool_cache_fts, rowid, tool_name, server_name, summary_text, payload_text)
+            VALUES ('delete', old.rowid, old.tool_name, old.server_name, old.summary_text, old.payload_text);
+            INSERT INTO tool_cache_fts(rowid, tool_name, server_name, summary_text, payload_text)
+            VALUES (new.rowid, new.tool_name, new.server_name, new.summary_text, new.payload_text);
+        END;
+        """
+    )
     conn.commit()
 
 

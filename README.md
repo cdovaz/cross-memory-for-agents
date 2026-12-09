@@ -51,18 +51,37 @@ Or record a trace event directly:
 uv run cross-memory-hook --event session_end --agente claude-code --session-id sess-001
 ```
 
+### Unified Start CLI (`cross-memory`)
+
+Initialize data directory, warm up embeddings, and auto-wire hooks/MCP across detected agents (Claude Code & Antigravity CLI), with branch-aware cross-agent handoffs:
+
+```bash
+cross-memory setup
+cross-memory project init
+cross-memory run claude
+cross-memory run antigravity --agent violeta
+cross-memory continue
+cross-memory status
+```
+
 ### MCP Tools
 
 - `memory_save(agente, cluster_label, vector_text, payload_kv=None, workspace="")` — Save a memory to Markdown and SQLite + vector index.
-- `memory_search(query, cluster_label=None, limit=5)` — Hybrid FTS5 + vector search across labeled clusters.
+- `memory_search(query, cluster_label=None, limit=5, workspace="", include_cache=True)` — Hybrid FTS5 + vector search across distilled memories and hot `tool_cache` entries.
 - `memory_list_clusters()` — List all labeled clusters and their item counts.
-- `memory_search_conversations(query, limit=10)` — Search past user prompts (`history.jsonl`) and agent Markdown artifacts (`brain/`).
+- `memory_search_conversations(query, limit=10, workspace="", agente="")` — Search raw conversation history (`history.jsonl`), agent Markdown artifacts (`brain/`), and `traces/*.jsonl` to resume projects across agents.
 - `memory_context_optimization(text, query="", max_tokens=800)` — Compact a large conversation context into a token-budgeted salience digest.
 - `memory_log_action(agente, action_type, name, args=None, result_summary="", status="ok", session_id="", workspace="")` — Log an agent/subagent command, function, or tool call.
 - `memory_get_actions(agente=None, action_type=None, limit=20)` — Query recent logged agent/subagent actions.
+- `tool_cache_get(tool_name, server_name="", args=None, workspace="", fingerprint="", query="")` — Retrieve cached tool output (`giant_file` or `mcp_output`) or search summaries via FTS5.
+- `tool_cache_put(tool_name, output, server_name="", args=None, workspace="", category="auto", ttl_profile="session", pinned=False, call_kind="INFORMATIONAL", latency_ms=0.0, cost=1.0, fingerprint="")` — Cache tool outputs using 2-tier storage and ToolCaching value scoring.
+- `tool_cache_stats(workspace="")` — Inspect hit counts, tier breakdown, and total cached bytes.
 
 ## Testing
 
 ```bash
-uv run python tests/test_core.py
+.\.venv\Scripts\python.exe tests\test_core.py
+.\.venv\Scripts\python.exe tests\test_cli.py
+.\.venv\Scripts\python.exe tests\test_tool_cache.py
+.\.venv\Scripts\python.exe tests\test_search_split.py
 ```
